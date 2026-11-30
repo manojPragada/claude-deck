@@ -15,36 +15,111 @@ It is not a separate AI client. There is no API key to configure and nothing is 
 - **Chats persist** across reloads, and past Claude Code sessions are listed so you can resume them.
 - Slash-command autocomplete, input history (↑), notifications when a run finishes or needs approval.
 
-## Quick start
+## Platform support
 
-Requirements: Node 20+, and the `claude` CLI installed and logged in (run `claude` once in a terminal to confirm).
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| Run from source (`npm start`) | yes | yes | yes |
+| Desktop app | `.dmg` / `.app` | `.AppImage` / `.tar.gz` | installer `.exe` / `.zip` |
+| Embedded terminal | zsh/bash | `$SHELL` (bash/zsh/fish…) | PowerShell |
+| Global show/hide hotkey | `Alt+Space` | `Ctrl+Alt+Space` | `Ctrl+Alt+Space` |
+| Shortcuts use | `⌘` | `Ctrl` | `Ctrl` |
+
+Status: developed and tested by hand on macOS (Apple Silicon). The Linux and Windows code paths are implemented and are exercised by the CI workflow in `.github/workflows/build.yml`, which runs the smoke test (`npm run smoke`) and builds the desktop app on all three systems. Treat Linux and Windows as newly supported until you've run them on your own machine, and please report anything that breaks.
+
+## Quick start (all platforms)
+
+**1. Install the prerequisites**
+
+- **Node.js 20 or newer** — <https://nodejs.org> (or your package manager / nvm).
+- **The Claude Code CLI, installed and logged in.** Install it from the Claude Code docs, or with npm:
+  ```bash
+  npm install -g @anthropic-ai/claude-code
+  claude          # run once to log in, then exit
+  ```
+- **Linux only:** build tools, because the terminal module (`node-pty`) has no prebuilt Linux binary and compiles on install.
+  - Debian/Ubuntu: `sudo apt install build-essential python3`
+  - Fedora: `sudo dnf install gcc-c++ make python3`
+  - Arch: `sudo pacman -S base-devel python`
+- **Windows only:** Windows 10 version 1809 or newer (needed for the terminal). No compiler is needed. Claude Code has its own Windows requirements (for example Git for Windows) — follow its docs.
+- **macOS:** nothing extra.
+
+**2. Get the code and start it**
+
+macOS / Linux (bash, zsh):
+```bash
+git clone <your-repo-url> claude-deck && cd claude-deck
+npm install
+npm start
+```
+
+Windows (PowerShell):
+```powershell
+git clone <your-repo-url> claude-deck; cd claude-deck
+npm install
+npm start
+```
+
+Then open **http://localhost:4317**.
+
+**3. Optional settings** (environment variables)
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `PORT` | Port to listen on | `4317` |
+| `DECK_CWD` | Default folder for new chats | your home folder |
+| `CLAUDE_BIN` | Full path to the `claude` executable, if it isn't found automatically | auto-detected |
+
+Setting them:
+```bash
+# macOS / Linux
+PORT=4400 DECK_CWD=~/projects npm start
+```
+```powershell
+# Windows PowerShell
+$env:PORT = 4400; $env:DECK_CWD = "$HOME\projects"; npm start
+```
+```bat
+:: Windows cmd
+set PORT=4400 && npm start
+```
+
+**Shortcuts:** `Enter` send · `Shift+Enter` newline · `Esc` stop · `Cmd/Ctrl+K` new chat · `Cmd/Ctrl+B` toggle sidebar.
+
+## Run it as a desktop app
+
+The desktop app is the same UI in an Electron window. Because the terminal uses a native module, **build the app on the operating system you want to run it on** (or let CI build all three — see below).
 
 ```bash
 npm install
-npm start          # then open http://localhost:4317
+npm run dist:mac      # macOS   -> dist/Claude Deck-<ver>-mac-<arch>.dmg and .zip
+npm run dist:win      # Windows -> dist/Claude Deck-<ver>-win-<arch>.exe (installer) and .zip
+npm run dist:linux    # Linux   -> dist/Claude Deck-<ver>-linux-<arch>.AppImage and .tar.gz
 ```
 
-Environment variables: `PORT` (default `4317`), `DECK_CWD` (default folder for new chats; defaults to your home), `CLAUDE_BIN` (path to the CLI if it is not found automatically).
+For a quick unpacked build to try locally, run `npm run dist` instead (macOS: `dist/mac-arm64/Claude Deck.app`, or `dist/mac/` on Intel). To run the Electron window straight from source without packaging, use `npm run electron`.
 
-Shortcuts: `Enter` send · `Shift+Enter` newline · `Esc` stop · `⌘K` new chat · `⌘B` toggle sidebar.
+**macOS**
+- Open the `.dmg` and drag **Claude Deck** to Applications, or open the `.app` directly.
+- The app is not notarized. One you built yourself opens normally; one downloaded from elsewhere needs right-click → **Open** the first time.
 
-## Run it as a desktop app (macOS)
+**Windows**
+- Run the installer `.exe` (you can choose the install folder), or unzip the `.zip` and run `Claude Deck.exe`.
+- The installer is unsigned, so SmartScreen may warn: click **More info → Run anyway**.
 
-Build a standalone `Claude Deck.app`:
+**Linux**
+- AppImage: `chmod +x "Claude Deck-*.AppImage" && ./Claude\ Deck-*.AppImage`.
+  - On Ubuntu 22.04+ it needs FUSE 2: `sudo apt install libfuse2`. Or skip FUSE with `./Claude\ Deck-*.AppImage --appimage-extract-and-run`.
+  - If it exits with a sandbox error, run it once with `--no-sandbox` or enable unprivileged user namespaces for your distro.
+- `.tar.gz`: extract and run the `claude-deck` binary inside.
 
-```bash
-npm install
-npm run dist
-open "dist/mac-arm64/Claude Deck.app"     # Apple Silicon; the folder is mac/ on Intel
-```
+**Build all three in the cloud:** push to GitHub and the **build** workflow produces a macOS, Linux and Windows artifact on every push (Actions tab → run → Artifacts). You can also start it manually with *Run workflow*.
 
-Drag the app into `/Applications` to keep it. For a shareable disk image use `npm run dist:dmg`. To run the Electron shell without packaging, use `npm run electron`.
-
-Notes:
-- The app is unsigned. A build you make yourself opens normally; one downloaded from elsewhere needs right-click → Open the first time.
-- `Alt+Space` shows or hides the window from anywhere.
-- GUI apps don't inherit your terminal's `PATH`, so on launch the app asks your login shell for it. That is how it finds `claude`, `node`, `npx` and the tools your MCP servers need. If `claude` still isn't found, set `CLAUDE_BIN`.
-- If a dev server is already running on the port, the app reuses it instead of starting a second one.
+Desktop-app notes:
+- GUI apps don't inherit your terminal's `PATH`. On macOS and Linux the app asks your login shell for it at launch, which is how it finds `claude`, `node`, `npx` and your MCP servers' tools. On Windows the normal `PATH` is used. If `claude` still isn't found, set `CLAUDE_BIN`.
+- The global hotkey shows/hides the window from anywhere (`Alt+Space` on macOS, `Ctrl+Alt+Space` on Linux/Windows).
+- If a server is already running on the port (for example from `npm start`), the app reuses it instead of starting a second one.
+- Only one copy of the app runs at a time; opening it again focuses the existing window.
 
 ## How it connects to Claude in your terminal
 
@@ -87,11 +162,16 @@ server/index.mjs     HTTP + WebSocket server, claude process manager, PTY, uploa
 public/              index.html, style.css, app.js — no framework, no build step
 electron/main.cjs    desktop wrapper (PATH fix, single instance, global hotkey)
 scripts/fix-pty.mjs  postinstall: restores node-pty's spawn-helper exec bit
+scripts/smoke.mjs    cross-platform self-check (used by CI)
+.github/workflows/   builds and smoke-tests on macOS, Linux and Windows
 ```
 
 ## Troubleshooting
 
-- **Terminal tab says `posix_spawnp failed`** — run `node scripts/fix-pty.mjs` (it runs on `npm install`).
-- **"Failed to start claude"** — set `CLAUDE_BIN=/path/to/claude`.
+- **Terminal tab says `posix_spawnp failed` (macOS/Linux)** — run `node scripts/fix-pty.mjs` (it runs automatically on `npm install`).
+- **`npm install` fails building `node-pty` (Linux)** — install the build tools listed in Quick start.
+- **Terminal doesn't open on Windows** — you need Windows 10 1809+ (ConPTY). Update Windows or use the browser version with an external terminal.
+- **"Failed to start claude"** — set `CLAUDE_BIN` to the full path (`which claude` on macOS/Linux, `where.exe claude` on Windows). npm installs on Windows create `claude.cmd`; that's handled automatically.
 - **Nothing happens after sending** — run `claude` in a terminal and make sure you are logged in.
-- **Port in use** — start with `PORT=4400 npm start`.
+- **Port in use** — start with another port: `PORT=4400 npm start` (PowerShell: `$env:PORT=4400; npm start`).
+- **Run the self-check** — `npm run smoke` starts a temporary server and tests the UI, API, preview paths, uploads and the terminal. It doesn't need the `claude` CLI.

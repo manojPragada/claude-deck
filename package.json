@@ -6,9 +6,13 @@
   "scripts": {
     "start": "node server/index.mjs",
     "electron": "electron .",
-    "dist": "electron-builder --mac --dir",
+    "dist": "electron-builder --dir",
     "dist:dmg": "electron-builder --mac dmg",
-    "postinstall": "node scripts/fix-pty.mjs"
+    "postinstall": "node scripts/fix-pty.mjs",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
+    "smoke": "node scripts/smoke.mjs"
   },
   "license": "MIT",
   "type": "module",
@@ -45,12 +49,32 @@
     "mac": {
       "category": "public.app-category.developer-tools",
       "target": [
-        "dir"
+        "dmg",
+        "zip"
       ]
     },
     "directories": {
       "output": "dist"
-    }
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "category": "Development",
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "maintainer": "Claude Deck"
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
   },
   "devDependencies": {
     "electron": "^45.5.0",

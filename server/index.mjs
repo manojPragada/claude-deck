@@ -13,13 +13,38 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT || 4317);
 const HOST = '127.0.0.1';
-// Find the CLI even when launched from a GUI (no shell PATH): env override, then common install locations, then PATH.
-const CLAUDE_BIN = (() => {
+const IS_WIN = process.platform === 'win32';
+
+// Find the CLI even when launched from a GUI (no shell PATH): env override, then PATH, then common install dirs.
+function resolveClaude() {
   if (process.env.CLAUDE_BIN) return process.env.CLAUDE_BIN;
   const h = os.homedir();
-  const cands = [path.join(h, '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude', path.join(h, '.claude/local/claude'), path.join(h, '.npm-global/bin/claude'), path.join(h, '.bun/bin/claude')];
-  return cands.find((c) => { try { fs.accessSync(c, fs.constants.X_OK); return true; } catch { return false; } }) || 'claude';
-})();
+  const dirs = [...(process.env.PATH || process.env.Path || '').split(path.delimiter),
+    path.join(h, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', path.join(h, '.claude', 'local'), path.join(h, '.npm-global', 'bin'), path.join(h, '.bun', 'bin'),
+    ...(IS_WIN ? [process.env.APPDATA && path.join(process.env.APPDATA, 'npm'), process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'claude')] : [])].filter(Boolean);
+  const exts = IS_WIN ? ['.exe', '.cmd', '.bat'] : [''];
+  for (const d of dirs) for (const e of exts) {
+    const f = path.join(d, 'claude' + e);
+    try { if (fs.statSync(f).isFile()) return f; } catch {}
+  }
+  return 'claude';
+}
+const CLAUDE_BIN = resolveClaude();
+
+// Windows .cmd/.bat shims (npm installs) can't be spawned directly; route them through cmd.exe with safe quoting.
+const quoteWin = (a) => (/[\s"&|<>^()%!]/.test(a) ? '"' + a.replace(/"/g, '\\"') + '"' : a);
+const isShim = (bin) => IS_WIN && /\.(cmd|bat)$/i.test(bin);
+function shimArgs(bin, args) { return ['/d', '/s', '/c', '"' + [bin, ...args].map(quoteWin).join(' ') + '"']; }
+function launch(bin, args, opts) {
+  if (isShim(bin)) return spawn(process.env.COMSPEC || 'cmd.exe', shimArgs(bin, args), { ...opts, windowsVerbatimArguments: true });
+  return spawn(bin, args, opts);
+}
+function ptyCommand(bin, args) { return isShim(bin) ? [process.env.COMSPEC || 'cmd.exe', shimArgs(bin, args)] : [bin, args]; }
+function shellCommand() {
+  if (IS_WIN) return ['powershell.exe', []];
+  const sh = process.env.SHELL || (fs.existsSync('/bin/zsh') ? '/bin/zsh' : fs.existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh');
+  return [sh, ['-l']];
+}
 const HOME = os.homedir();
 const UPLOADS = path.join(HOME, '.claude-deck', 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
@@ -79,7 +104,7 @@ class Session {
     if (extraArgs?.length) args.push(...extraArgs);
     const env = { ...process.env };
     delete env.CLAUDECODE;
-    this.proc = spawn(CLAUDE_BIN, args, { cwd: cwd || HOME, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    this.proc = launch(CLAUDE_BIN, args, { cwd: cwd || HOME, env, stdio: ['pipe', 'pipe', 'pipe'] });
     let buf = '';
     this.proc.stdout.on('data', (d) => {
       buf += d;
@@ -232,8 +257,8 @@ const server = http.createServer(async (req, res) => {
     }
     // Serve the previewed project's files so relative assets (css/js/img) in an HTML preview resolve.
     if (p.startsWith('/site/')) {
-      const rel = decodeURIComponent(p.slice(5)); // keeps leading /
-      const file = path.resolve(rel);
+      const rest = decodeURIComponent(p.slice('/site/'.length));
+      const file = path.resolve(/^[A-Za-z]:/.test(rest) ? rest : '/' + rest); // '/C:/Users/..' on Windows, '/tmp/..' elsewhere
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
         res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store' });
         return fs.createReadStream(file).pipe(res);
@@ -296,9 +321,9 @@ function handleControl(ws) {
 
 function handleTerm(ws, url) {
   const cwd = path.resolve(expand(url.searchParams.get('cwd') || HOME));
-  const cmd = url.searchParams.get('cmd') === 'claude' ? CLAUDE_BIN : (process.env.SHELL || '/bin/zsh');
-  const args = url.searchParams.get('cmd') === 'claude' ? (url.searchParams.get('resume') ? ['--resume', url.searchParams.get('resume')] : []) : ['-l'];
-  const term = pty.spawn(cmd, args, { name: 'xterm-256color', cols: 100, rows: 30, cwd: fs.existsSync(cwd) ? cwd : HOME, env: { ...process.env, TERM: 'xterm-256color' } });
+  const wantClaude = url.searchParams.get('cmd') === 'claude';
+  const [file, args] = wantClaude ? ptyCommand(CLAUDE_BIN, url.searchParams.get('resume') ? ['--resume', url.searchParams.get('resume')] : []) : shellCommand();
+  const term = pty.spawn(file, args, { name: 'xterm-256color', cols: 100, rows: 30, cwd: fs.existsSync(cwd) ? cwd : HOME, env: { ...process.env, TERM: 'xterm-256color' } });
   term.onData((d) => ws.readyState === 1 && ws.send(d));
   term.onExit(() => ws.close());
   ws.on('message', (raw) => {

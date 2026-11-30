@@ -4,7 +4,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const icon = (id) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + id); s.appendChild(u); return s; };
 let CFG = { home: '', cwd: '' };
 const short = (p) => (p || '').replace(CFG.home, '~');
-const base = (p) => short(p).split('/').filter(Boolean).pop() || '~';
+const base = (p) => short(p).split(/[\\/]/).filter(Boolean).pop() || '~';
 const fmtSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 
 // ---------- markdown (sanitized: this origin can drive a shell, so never trust rendered HTML) ----------
@@ -418,7 +418,7 @@ $('#prevSrc').onclick = () => { showSrc = !showSrc; $('#prevSrc').textContent = 
 async function renderPreview() {
   const p = previewPath, body = $('#prevBody'); $('#prevPath').textContent = '‎' + short(p);
   const ext = (p.match(/\.[^./]+$/) || [''])[0].toLowerCase(), raw = '/api/raw?path=' + encodeURIComponent(p), sc = body.scrollTop; body.innerHTML = '';
-  if (!showSrc && /^\.html?$/.test(ext)) { const f = el('iframe'); f.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals'); f.src = '/site' + p + '?t=' + Date.now(); body.appendChild(f); return; }
+  if (!showSrc && /^\.html?$/.test(ext)) { const f = el('iframe'); f.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals'); f.src = '/site/' + p.replace(/\\/g, '/').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/') + '?t=' + Date.now(); body.appendChild(f); return; }
   if (!showSrc && /^\.(png|jpe?g|gif|webp|svg|bmp|ico)$/.test(ext)) { const i = el('img'); i.src = raw + '&t=' + Date.now(); body.appendChild(i); return; }
   if (ext === '.pdf') { const f = el('iframe'); f.src = raw; body.appendChild(f); return; }
   const r = await api('/api/file?path=' + encodeURIComponent(p));
@@ -441,7 +441,7 @@ $('#filesDir').onkeydown = (e) => e.key === 'Enter' && loadDir(e.target.value);
 let term, tws, fitAddon;
 function startTerm(kind) {
   if (tws) try { tws.close(); } catch {} if (term) term.dispose(); $('#termHost').innerHTML = '';
-  term = new Terminal({ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 13, cursorBlink: true, theme: { background: '#000000' } });
+  term = new Terminal({ fontFamily: 'ui-monospace, Menlo, Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace', fontSize: 13, cursorBlink: true, theme: { background: '#000000' } });
   fitAddon = new FitAddon.FitAddon(); term.loadAddon(fitAddon); term.open($('#termHost')); fit();
   const c = chats.get(active), q = new URLSearchParams({ cwd: cwdNow(), cmd: kind === 'claude' ? 'claude' : 'shell' }); if (kind === 'claude' && c?.claudeSessionId) q.set('resume', c.claudeSessionId);
   tws = new WebSocket(`ws://${location.host}/term?${q}`);
@@ -467,5 +467,5 @@ $('#webUrl').onkeydown = (e) => e.key === 'Enter' && $('#webGo').click();
 })();
 
 // ---------- boot ----------
-if (/Electron/.test(navigator.userAgent)) document.documentElement.classList.add('electron');
+if (/Electron/.test(navigator.userAgent)) document.documentElement.classList.add('electron', /Mac/.test(navigator.platform || navigator.userAgent) ? 'mac' : 'other');
 (async () => { CFG = await api('/api/config'); draft.cwd = CFG.cwd; sync(); connect(); })();

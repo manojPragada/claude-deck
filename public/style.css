@@ -3,7 +3,7 @@
   --text: #ececef; --muted: #9a9aa5; --faint: #6c6c76;
   --accent: #e0805c; --accent-ink: #1d0f08; --green: #5cc98f; --red: #ef6b75; --yellow: #e8bb52; --blue: #7cb0ff;
   --code: #101013;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
   --sb-w: 262px; --pane-w: 0px;
 }
@@ -168,7 +168,7 @@ details.think .tbody { white-space: pre-wrap; padding: 6px 0 0 14px; border-left
 #app.sb-closed #sidebar { padding: 0; border-right: 0; visibility: hidden; transition: visibility 0s .22s; }
 
 /* desktop app: title bar is hidden, so keep content clear of the macOS window buttons and let the top strip drag the window */
-.electron .sb-head { padding-top: 38px; -webkit-app-region: drag; }
-.electron #topbar { padding-top: 14px; height: 60px; -webkit-app-region: drag; }
-.electron .sb-head button, .electron #topbar button { -webkit-app-region: no-drag; }
-.electron #app.sb-closed #topbar { padding-left: 88px; }
+.electron.mac .sb-head { padding-top: 38px; -webkit-app-region: drag; }
+.electron.mac #topbar { padding-top: 14px; height: 60px; -webkit-app-region: drag; }
+.electron.mac .sb-head button, .electron.mac #topbar button { -webkit-app-region: no-drag; }
+.electron.mac #app.sb-closed #topbar { padding-left: 88px; }
