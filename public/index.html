@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Deck</title>
+<link rel="stylesheet" href="/vendor/xterm.css">
+<link rel="stylesheet" href="/vendor/hljs.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.7 8.6a1.8 1.8 0 0 1-2.6-2.6l8-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4v16" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-pane" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 4v16" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div id="app">
+  <aside id="sidebar">
+    <div class="sb-head">
+      <div class="brand"><span class="logo"></span>Claude Deck</div>
+      <button class="icon" id="sbToggle" title="Hide sidebar"><svg><use href="#i-side"/></svg></button>
+    </div>
+    <button id="newChat" class="newchat"><svg><use href="#i-plus"/></svg>New chat</button>
+    <div id="chatList" class="chat-list"></div>
+  </aside>
+
+  <main id="chat">
+    <header id="topbar">
+      <button class="icon" id="sbOpen" title="Show sidebar" hidden><svg><use href="#i-side"/></svg></button>
+      <div id="title" class="title">New chat</div>
+      <div class="spacer"></div>
+      <button class="icon" id="paneToggle" title="Toggle preview panel"><svg><use href="#i-pane"/></svg></button>
+    </header>
+
+    <div id="msgs">
+      <div id="welcome" class="welcome">
+        <div class="logo big"></div>
+        <h1>What are we working on?</h1>
+        <p>Claude runs in your terminal setup — same tools, skills and settings — with live previews here.</p>
+        <div id="recentFolders" class="folders"></div>
+      </div>
+    </div>
+
+    <button id="jump" class="jump" hidden>↓ Latest</button>
+
+    <div id="dock">
+      <div id="status" class="status" hidden><span class="pulse"></span><span id="statusText">Thinking…</span><span id="statusTime" class="muted"></span><span class="muted hint">Esc to stop</span></div>
+      <div id="slashMenu" class="menu" hidden></div>
+      <div id="composer">
+        <div id="attach" class="attach"></div>
+        <textarea id="input" rows="1" placeholder="Message Claude…" autofocus></textarea>
+        <div class="crow">
+          <button class="icon" id="attachBtn" title="Attach files or images"><svg><use href="#i-clip"/></svg></button>
+          <input type="file" id="filePick" multiple hidden>
+          <button class="chip" id="folderChip" title="Working folder"><svg><use href="#i-folder"/></svg><span id="folderLabel">~</span></button>
+          <button class="chip" id="modelChip" title="Model"><span id="modelLabel">default model</span></button>
+          <button class="chip" id="modeChip" title="Permissions"><span id="modeLabel">Ask first</span></button>
+          <div class="spacer"></div>
+          <button id="sendBtn" class="send" title="Send (Enter)"><svg><use href="#i-up"/></svg></button>
+        </div>
+      </div>
+      <div class="foot muted">Enter to send · Shift+Enter for a new line · drop files anywhere · paste images</div>
+    </div>
+  </main>
+
+  <section id="pane">
+    <div id="split"></div>
+    <nav id="tabs">
+      <button data-tab="preview" class="on">Preview</button>
+      <button data-tab="files">Files</button>
+      <button data-tab="term">Terminal</button>
+      <button data-tab="web">Web</button>
+      <div class="spacer"></div>
+      <label class="chk" title="Open HTML, images and markdown here when Claude writes them"><input type="checkbox" id="autoPrev" checked> auto-open</label>
+      <button class="icon" id="paneClose" title="Close panel"><svg><use href="#i-x"/></svg></button>
+    </nav>
+    <div class="pane-body on" id="pane-preview">
+      <div class="pbar"><span id="prevPath" class="path">Nothing open</span><span class="spacer"></span>
+        <button id="prevReload" class="icon sm" title="Reload"><svg><use href="#i-refresh"/></svg></button>
+        <button id="prevSrc" class="chip sm" title="Toggle source / rendered">Source</button>
+      </div>
+      <div id="prevBody"><div class="empty">Files Claude creates open here. Or pick one in <b>Files</b>.</div></div>
+    </div>
+    <div class="pane-body" id="pane-files">
+      <div class="pbar"><button id="filesUp" class="chip sm">↑ Up</button><input id="filesDir" spellcheck="false"></div>
+      <div id="filesList" class="flist"></div>
+    </div>
+    <div class="pane-body" id="pane-term">
+      <div class="pbar"><button id="termShell" class="chip sm">Shell</button><button id="termClaude" class="chip sm">Claude TUI</button><span class="muted">in the chat's folder</span></div>
+      <div id="termHost"></div>
+    </div>
+    <div class="pane-body" id="pane-web">
+      <div class="pbar"><input id="webUrl" spellcheck="false" placeholder="localhost:3000"><button id="webGo" class="chip sm">Open</button></div>
+      <iframe id="webFrame" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
+    </div>
+  </section>
+</div>
+
+<div id="drop" hidden><div>Drop files to attach</div></div>
+<div id="pop" class="menu" hidden></div>
+
+<script src="/vendor/marked.js"></script>
+<script src="/vendor/purify.js"></script>
+<script src="/vendor/hljs.js"></script>
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
